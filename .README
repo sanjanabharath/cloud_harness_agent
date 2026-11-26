@@ -1,0 +1,75 @@
+agent-platform/
+├── pyproject.toml
+├── docker-compose.yml            # Postgres (SQL), vector DB, Langfuse
+├── .env.example
+├── Makefile
+│
+├── configs/                      # what the Release step ships
+│   ├── system_prompt/
+│   │   ├── v1.md
+│   │   └── v2.md                 # versioned prompts
+│   ├── model.yaml                # model name, temperature, max tokens
+│   ├── rag.yaml                  # top-k, recency weighting
+│   └── guardrails.yaml
+│
+├── src/
+│   ├── harness/                  # red box: ephemeral per-run orchestration
+│   │   ├── run.py                # entrypoint: one AI agent run
+│   │   ├── graph.py              # LangGraph wiring
+│   │   ├── schemas.py            # Pydantic models (messages, run state)
+│   │   ├── context/
+│   │   │   ├── working_memory.py # assembles the context window
+│   │   │   ├── user_prompt.py
+│   │   │   ├── chat_history.py
+│   │   │   └── system_prompt.py  # loads from configs/system_prompt
+│   │   ├── loop/                 # orange box
+│   │   │   ├── agent.py          # LLM Q&A agent
+│   │   │   ├── guardrails.py     # end-loop checks
+│   │   │   └── tools/
+│   │   │       ├── registry.py
+│   │   │       ├── calendar.py   # schedule meeting
+│   │   │       ├── crm.py        # read/write in CRM
+│   │   │       └── payments.py   # fetch payment info
+│   │   └── reply.py              # final response + save-messages hook
+│   │
+│   ├── memory/
+│   │   ├── procedural/           # files and text: how to act
+│   │   │   ├── loader.py
+│   │   │   └── skills/
+│   │   │       └── *.md          # skills instructions (Skill.md)
+│   │   ├── semantic/             # vector store: durable facts, user profile
+│   │   │   ├── store.py
+│   │   │   ├── retriever.py      # RAG top-k search
+│   │   │   └── profile.py
+│   │   ├── episodic/             # SQL DB + vector store: dated events, past chats
+│   │   │   ├── store.py
+│   │   │   ├── models.py         # SQL tables
+│   │   │   └── retriever.py      # RAG for relevance + SQL for recency
+│   │   └── consolidation/
+│   │       ├── trigger.py        # only consolidate after N new chats
+│   │       ├── summarizer.py     # summarizer agent (cheaper model)
+│   │       └── distill.py        # distill into facts, write to semantic
+│   │
+│   └── llmops/                   # blue box
+│       ├── tracing.py            # 1 trace per run (Langfuse / LangSmith)
+│       ├── eval/
+│       │   ├── judge.py          # LLM-as-a-judge scores
+│       │   ├── rubrics/
+│       │   └── datasets/         # golden sets for re-eval
+│       ├── observe/
+│       │   └── metrics.py        # tokens, latency, errors
+│       ├── diagnose.py           # where/why it broke
+│       ├── gate.py               # pass/fail on eval thresholds
+│       └── release.py            # ship new prompt, model config, tool change, top-k
+│
+├── tests/
+│   ├── harness/
+│   ├── memory/
+│   └── llmops/
+│
+├── scripts/
+│   ├── run_consolidation.py      # cron or worker entrypoint
+│   └── run_eval.py               # used by the gate in CI
+│
+└── .github/workflows/
+    └── eval-gate.yml             # eval → gate → release pipeline
